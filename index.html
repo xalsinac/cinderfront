@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CINDERFRONT // Artillería Blindada</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Space+Grotesk:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Top HUD Stack (Telemetry Bar + Ultra-Slim Squad HP Strip) -->
+      <div id="hud-top-stack" class="hud-top-stack hidden">
+        <header id="hud-top" class="hud-panel">
+        <div class="hud-left">
+          <div id="turn-badge" class="turn-badge">
+            <span id="turn-color-dot" class="color-dot"></span>
+            <span id="turn-player-name">Jugador 1</span>
+            <span id="turn-ai-tag" class="tag hidden">IA</span>
+          </div>
+          <div id="round-info" class="meta-pill">Ronda 1</div>
+          <div id="tester-badge" class="meta-pill tester-pill hidden">TESTER ×99</div>
+          <div id="credits-info" class="meta-pill credits-pill">$200</div>
+          <div id="fuel-info" class="meta-pill">Comb: 30</div>
+        </div>
+
+        <div class="hud-center">
+          <div class="wind-box" title="Viento actual">
+            <span class="wind-label">VIENTO</span>
+            <div class="wind-bar-wrap">
+              <div id="wind-bar-left" class="wind-bar left"></div>
+              <div class="wind-center-tick"></div>
+              <div id="wind-bar-right" class="wind-bar right"></div>
+            </div>
+            <span id="wind-value" class="wind-value">0</span>
+          </div>
+        </div>
+
+        <div class="hud-right">
+          <button id="btn-open-shop" class="icon-btn shop-quick-btn hidden" title="Abrir Tienda (Modo Tester)">
+            Tienda
+          </button>
+          <button id="btn-cam-mode" class="icon-btn" title="Alternar cámara (C)">
+            Vista: Mapa
+          </button>
+          <button id="btn-mute" class="icon-btn" title="Silenciar audio (M)">
+            Audio: ON
+          </button>
+          <button id="btn-menu" class="icon-btn secondary" title="Volver al inicio">
+            Inicio
+          </button>
+        </div>
+      </header>
+      <div id="squad-strip" class="squad-strip"></div>
+      </div>
+
+      <!-- Bottom Tank Cockpit Dashboard (Multi-Level Armored Console) -->
+      <footer id="hud-bottom" class="cockpit-dock hidden">
+        <div class="cockpit-deck">
+          <!-- Module 1: Left Pod — Live Analog Turret Scope & Drive Bay -->
+          <div class="cockpit-module pod-scope">
+            <div class="module-plate-label">MIRA // TRACCIÓN</div>
+            <div class="scope-body">
+              <canvas id="hud-dial-canvas" class="cockpit-dial" width="84" height="84"></canvas>
+              <div class="drive-stack">
+                <div class="drive-btns">
+                  <button id="btn-move-left" type="button" class="mech-btn" title="Mover izquierda (Q)">◀ Q</button>
+                  <button id="btn-move-right" type="button" class="mech-btn" title="Mover derecha (E)">E ▶</button>
+                </div>
+                <button id="btn-jump-jet" type="button" class="mech-btn jump-btn" title="Salto propulsado hacia donde apuntas (J)">
+                  ▲ J <span id="jump-count">×1</span>
+                </button>
+                <div class="led-meter-wrap">
+                  <div class="led-meter-head">
+                    <span>COMB.</span>
+                    <span id="cockpit-fuel-val" class="crt-amber">30</span>
+                  </div>
+                  <div id="fuel-led-bar" class="led-strip"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Module 2: Center-Left Bay — Ballistic Fire Control -->
+          <div class="cockpit-module pod-ballistics">
+            <div class="module-plate-label">CONTROL BALÍSTICO</div>
+            <div class="ballistics-grid">
+              <div class="instrument-row">
+                <div class="instrument-head">
+                  <span class="inst-label">ÁNGULO</span>
+                  <div class="inst-steppers">
+                    <button id="btn-angle-dec" type="button" class="step-btn" title="Bajar ángulo">−</button>
+                    <span id="val-angle" class="crt-readout green">045°</span>
+                    <button id="btn-angle-inc" type="button" class="step-btn" title="Subir ángulo">+</button>
+                  </div>
+                </div>
+                <input id="input-angle" type="range" min="0" max="180" value="45" />
+              </div>
+
+              <div class="instrument-row">
+                <div class="instrument-head">
+                  <span class="inst-label">POTENCIA</span>
+                  <div class="inst-steppers">
+                    <button id="btn-power-dec" type="button" class="step-btn" title="Bajar potencia">−</button>
+                    <span id="val-power" class="crt-readout amber">060%</span>
+                    <button id="btn-power-inc" type="button" class="step-btn" title="Subir potencia">+</button>
+                  </div>
+                </div>
+                <input id="input-power" type="range" min="10" max="100" value="60" />
+                <div id="power-led-bar" class="led-strip power-leds"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Module 3: Center-Right Raised Bay — Ordnance Rack -->
+          <div class="cockpit-module pod-ordnance">
+            <div class="ordnance-crown">ORDENANZA // SELECCIÓN DE ARMA</div>
+            <div id="weapons-bar" class="weapons-bar"></div>
+            <div class="active-weapon-strip">
+              <span id="active-weapon-name" class="aw-name">MISIL ESTÁNDAR</span>
+              <span id="active-weapon-desc" class="aw-desc">Proyectil fiable con munición ilimitada.</span>
+            </div>
+          </div>
+
+          <!-- Module 4: Right Pod — Guarded Hazard Launch Switch -->
+          <div class="cockpit-module pod-launch">
+            <div class="launch-status-row">
+              <span id="launch-led" class="status-led ready"></span>
+              <span id="launch-status-text" class="launch-status-txt">LISTO</span>
+            </div>
+            <div class="hazard-bezel">
+              <button id="btn-fire" class="cockpit-fire-btn">
+                <span class="fire-main">FUEGO</span>
+                <span class="fire-sub">ESPACIO</span>
+              </button>
+            </div>
+            <div class="mini-hints">
+              <span>←→ Áng</span><span>↑↓ Pot</span><span>C Cam</span>
+            </div>
+          </div>
+        </div>
+      </footer>
+
+      <!-- HOME SCREEN (Armored Tank Command Console) -->
+      <section id="home-screen" class="home-backdrop">
+        <div class="home-card tank-chassis-panel">
+          <div class="chassis-nameplate">SISTEMA DE ARTILLERÍA BLINDADA</div>
+
+          <div class="home-title-bay">
+            <div class="hazard-strip-mini"></div>
+            <h1 class="home-title">CINDERFRONT</h1>
+            <div class="hazard-strip-mini"></div>
+          </div>
+
+          <div class="home-crt-strip">
+            <span class="crt-dot"></span>
+            <span>SYS: ONLINE</span>
+            <span>//</span>
+            <span>2–8 TANQUES</span>
+            <span>//</span>
+            <span>12 ARMAS</span>
+            <span>//</span>
+            <span>4 BIOMAS</span>
+          </div>
+
+          <p class="home-tagline">
+            Destruye montañas, domina el viento y arrasa el campo de batalla por turnos.
+          </p>
+
+          <div class="hangar-bay">
+            <div class="hangar-label">HANGAR // MODELOS DISPONIBLES</div>
+            <div id="home-tank-showcase" class="home-showcase"></div>
+          </div>
+
+          <div class="home-actions">
+            <div class="home-hazard-bezel">
+              <button id="btn-home-play" class="workshop-cta-btn full-width">
+                CONFIGURAR BATALLA
+              </button>
+            </div>
+            <div class="home-secondary-row">
+              <button id="btn-home-quick" class="tank-switch-btn">
+                <span class="switch-led green"></span>
+                PARTIDA RÁPIDA (1 vs IA)
+              </button>
+              <button id="btn-home-tester" class="tank-switch-btn tester-switch">
+                <span class="switch-led purple"></span>
+                MODO TESTER (×99)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SETUP MODAL (Armored War Room) -->
+      <div id="setup-modal" class="modal-backdrop hidden">
+        <div class="modal-card setup-card tank-chassis-panel">
+          <div class="chassis-nameplate">CINDERFRONT // SALA DE OPERACIONES</div>
+
+          <div class="setup-topbar">
+            <div>
+              <h2>Configurar Batalla</h2>
+            </div>
+            <button id="btn-setup-back" class="mech-btn back-btn">
+              ← INICIO
+            </button>
+          </div>
+
+          <div class="setup-grid">
+            <!-- Left: Map & Rules -->
+            <div class="setup-col">
+              <div class="col-title">Campo de Batalla</div>
+
+              <div class="setup-field">
+                <label>Bioma</label>
+                <div id="theme-pills" class="pill-group">
+                  <button type="button" class="choice-pill active" data-theme="highlands">
+                    <span class="pill-swatch" style="background:#4ade80"></span>Pradera
+                  </button>
+                  <button type="button" class="choice-pill" data-theme="desert">
+                    <span class="pill-swatch" style="background:#f59e0b"></span>Desierto
+                  </button>
+                  <button type="button" class="choice-pill" data-theme="arctic">
+                    <span class="pill-swatch" style="background:#38bdf8"></span>Ártico
+                  </button>
+                  <button type="button" class="choice-pill" data-theme="volcanic">
+                    <span class="pill-swatch" style="background:#ef4444"></span>Volcán
+                  </button>
+                </div>
+              </div>
+
+              <div class="setup-field">
+                <label for="select-profile">Relieve y Montañas</label>
+                <select id="select-profile">
+                  <option value="random" selected>Aleatorio</option>
+                  <option value="alpine">Cordillera (Montañas altas)</option>
+                  <option value="peaks">Gran Pico Central</option>
+                  <option value="mesas">Mesetas y Cañones</option>
+                  <option value="hills">Colinas Clásicas</option>
+                </select>
+              </div>
+
+              <div class="setup-row-2">
+                <div class="setup-field">
+                  <label for="select-players">Tanques</label>
+                  <select id="select-players">
+                    <option value="2" selected>2 Tanques</option>
+                    <option value="3">3 Tanques</option>
+                    <option value="4">4 Tanques</option>
+                    <option value="6">6 Tanques (Mapa Grande)</option>
+                    <option value="8">8 Tanques (Mapa Enorme)</option>
+                  </select>
+                </div>
+
+                <div class="setup-field">
+                  <label for="select-borders">Bordes</label>
+                  <select id="select-borders">
+                    <option value="open" selected>Abiertos</option>
+                    <option value="bounce">Rebote</option>
+                    <option value="wrap">Envolventes</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="setup-row-2">
+                <div class="setup-field">
+                  <label for="select-mode">Modo de Juego</label>
+                  <select id="select-mode">
+                    <option value="normal" selected>Estándar (Tienda)</option>
+                    <option value="tester">TESTER (×99)</option>
+                  </select>
+                </div>
+
+                <div class="setup-field">
+                  <label for="select-rounds">Rondas</label>
+                  <select id="select-rounds">
+                    <option value="3">3 Rondas</option>
+                    <option value="5" selected>5 Rondas</option>
+                    <option value="10">10 Rondas</option>
+                    <option value="0">Infinito (∞)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right: Roster -->
+            <div class="setup-col">
+              <div class="col-title">
+                Escuadrón
+                <span class="col-hint">Los bots usan modelos distintos al tuyo</span>
+              </div>
+              <div id="players-list" class="players-list"></div>
+            </div>
+          </div>
+
+          <div class="modal-actions setup-footer">
+            <div class="setup-hazard-bezel">
+              <button id="btn-start-game" class="workshop-cta-btn">
+                DESPLEGAR BATALLA
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Victory / Tournament Scoreboard Modal -->
+      <div id="victory-modal" class="modal-backdrop hidden">
+        <div class="modal-card scoreboard-card tank-chassis-panel">
+          <div id="victory-nameplate" class="chassis-nameplate">FIN DE RONDA</div>
+          <div id="tournament-banner" class="tournament-banner hidden">
+            ★ CAMPEÓN DEL TORNEO ★
+          </div>
+          <h2 id="victory-title">¡Victoria!</h2>
+          <p id="victory-subtitle" class="subtitle"></p>
+          <div class="scoreboard-wrap">
+            <table id="scoreboard-table" class="scoreboard-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Tanque</th>
+                  <th>Vic.</th>
+                  <th>Bajas</th>
+                  <th>Daño</th>
+                  <th>Prec.</th>
+                  <th>$</th>
+                </tr>
+              </thead>
+              <tbody id="scoreboard-body"></tbody>
+            </table>
+          </div>
+          <div class="modal-actions scoreboard-actions">
+            <button id="btn-back-setup" class="mech-btn back-btn">CONFIGURAR</button>
+            <button id="btn-next-round" class="workshop-cta-btn">IR A LA TIENDA</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SHOP MODAL (Dieselpunk Riveted Armory) -->
+      <div id="shop-modal" class="modal-backdrop hidden">
+        <div class="modal-card shop-card workshop-panel">
+          <div class="workshop-nameplate">CINDERFRONT // ARSENAL TÁCTICO</div>
+
+          <div class="shop-topbar">
+            <div class="shop-player-identity">
+              <div class="shop-tank-frame">
+                <canvas id="shop-tank-preview" class="shop-tank-canvas" width="64" height="44"></canvas>
+              </div>
+              <div>
+                <h2 id="shop-player-name">Jugador 1</h2>
+                <div id="shop-tank-stats" class="shop-stats-row"></div>
+              </div>
+            </div>
+            <div class="shop-wallet">
+              <span class="wallet-label">CRÉDITOS</span>
+              <div id="shop-credits" class="credits-badge">$200</div>
+            </div>
+          </div>
+
+          <div class="shop-tabs">
+            <button type="button" class="shop-tab active" data-cat="all">Todo</button>
+            <button type="button" class="shop-tab" data-cat="weapon">Armamento</button>
+            <button type="button" class="shop-tab" data-cat="defense">Defensa y Movilidad</button>
+          </div>
+
+          <div id="shop-items" class="shop-grid"></div>
+
+          <div class="modal-actions shop-footer">
+            <span class="shop-footer-hint">Los bots equipan su armamento automáticamente</span>
+            <button id="btn-shop-done" class="workshop-cta-btn">LISTO · CONTINUAR</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
